@@ -1,7 +1,45 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
-from sc.docker.docker import SCDocker
+from sc.docker.docker import BANNED_MOUNT_DIRS, SCDocker
+from sc.docker.exceptions import ScDockerException
+
+
+class TestSCDockerMountValidation(unittest.TestCase):
+    def test_rejects_relative_or_empty_destinations(self):
+        sc_docker = SCDocker.__new__(SCDocker)
+        for destination in ("", ".", "..", "project", "./project", "../project", "~/project"):
+            with self.subTest(destination=destination):
+                with self.assertRaisesRegex(
+                    ScDockerException, "Mount destinations must be absolute paths"
+                ):
+                    sc_docker._validate_docker_mount_dest(destination)
+
+    def test_rejects_banned_destinations_after_normalization(self):
+        sc_docker = SCDocker.__new__(SCDocker)
+        for root in BANNED_MOUNT_DIRS:
+            for destination in (
+                root,
+                f"{root}/child",
+                f"/.{root}",
+                f"/./.{root}/child",
+                f"/{root}",
+                f"//{root}/child",
+                f"/home/..{root}",
+                root.replace("/", "/./"),
+            ):
+                with self.subTest(destination=destination):
+                    with self.assertRaises(ScDockerException):
+                        sc_docker._validate_docker_mount_dest(destination)
+
+    def test_allows_destinations_outside_banned_directories(self):
+        sc_docker = SCDocker.__new__(SCDocker)
+        for destination in (
+            "/home/test-user", "/opt/project", "/./home/test-user",
+            "//home/test-user", "/opt/build/../project",
+        ):
+            with self.subTest(destination=destination):
+                sc_docker._validate_docker_mount_dest(destination)
 
 
 class TestSCDockerRunCommand(unittest.TestCase):
