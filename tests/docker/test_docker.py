@@ -32,6 +32,17 @@ class TestSCDockerMountValidation(unittest.TestCase):
                     with self.assertRaises(ScDockerException):
                         sc_docker._validate_docker_mount_dest(destination)
 
+    def test_allows_destinations_sharing_a_banned_directory_prefix(self):
+        sc_docker = SCDocker.__new__(SCDocker)
+        for root in BANNED_MOUNT_DIRS:
+            for destination in (
+                f"{root}-different",
+                f"{root}-different/child",
+                f"/.{root}-different",
+            ):
+                with self.subTest(destination=destination):
+                    sc_docker._validate_docker_mount_dest(destination)
+
     def test_allows_destinations_outside_banned_directories(self):
         sc_docker = SCDocker.__new__(SCDocker)
         for destination in (

@@ -596,12 +596,13 @@ class SCDocker:
                 "Mount destinations must be absolute paths."
             )
 
-        # Clean up '.' and '..' in the container destination without consulting
-        # the host filesystem, using pathlib would resolve symlinks on the host machine.
-        # First force a single leading slash: normpath leaves '//etc' unchanged,
-        # which would otherwise bypass the banned-directory check for '/etc'.
+        # Verify mount dest after normalization. Use posixpath to avoid
+        # expanding host symlinks.
         normalized_dest = posixpath.normpath('/' + dest_dir.lstrip('/'))
-        if any(normalized_dest.startswith(root) for root in BANNED_MOUNT_DIRS):
+        if any(
+            normalized_dest == root or normalized_dest.startswith(root + '/')
+            for root in BANNED_MOUNT_DIRS
+        ):
             raise ScDockerException(
                 f"You cannot mount to {dest_dir}! You cannot mount "
                 f"in any of the following directories {', '.join(BANNED_MOUNT_DIRS)}"
