@@ -11,10 +11,49 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+"""Click subclasses for help formatting and usage errors."""
 
 from collections import defaultdict
 
 import click
+
+class HelpOnErrorUsageError(click.UsageError):
+    """Render full help once, followed by the original usage error.
+
+    Without this prints "Usage: ..." twice in the error message.
+    """
+    def __init__(self, error, ctx):
+        super().__init__(error.format_message(), ctx=ctx)
+        self.exit_code = error.exit_code
+
+    def show(self, file=None):
+        click.echo(self.ctx.get_help(), file=file, err=True, color=self.ctx.color)
+        click.echo(f"\nError: {self.format_message()}", file=file, err=True,
+                   color=self.ctx.color)
+
+
+class HelpOnErrorCommand(click.Command):
+    """Prints help message for users upon incorrect command usage."""
+    def parse_args(self, ctx, args):
+        try:
+            return super().parse_args(ctx, args)
+        except click.UsageError as error:
+            raise HelpOnErrorUsageError(error, ctx) from error
+
+
+class HelpOnErrorGroup(click.Group, HelpOnErrorCommand):
+    """Bad commands print help rather than prompting to use <command> --help"""
+    command_class = HelpOnErrorCommand
+    group_class = type
+
+    def resolve_command(self, ctx, args):
+        try:
+            return super().resolve_command(ctx, args)
+        except HelpOnErrorUsageError:
+            raise
+        except click.UsageError as error:
+            raise HelpOnErrorUsageError(error, ctx) from error
+
 
 class GroupedHelp(click.Group):
     """
@@ -25,6 +64,7 @@ class GroupedHelp(click.Group):
 
     It also is modified to provide non-truncated help messages on --help.
     """
+
     def format_commands(self, ctx, formatter):
         sections = defaultdict(list)
         section_order = {}

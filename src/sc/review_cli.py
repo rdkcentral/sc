@@ -13,10 +13,11 @@
 # limitations under the License.
 
 import click
+from .help import HelpOnErrorGroup
 
 from .review import review
 
-@click.group()
+@click.group(cls=HelpOnErrorGroup)
 def cli():
     pass
 

@@ -18,10 +18,11 @@ import subprocess
 import sys
 
 import click
+from .help import HelpOnErrorGroup
 
 from sc.docker import SCDocker, ScDockerException
 
-@click.group()
+@click.group(cls=HelpOnErrorGroup)
 def cli():
     pass
 
