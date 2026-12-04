@@ -13,11 +13,12 @@
 # limitations under the License.
 
 import click
+from .help import HelpOnErrorGroup
 
 from sc.branching import SCBranching
 from sc.branching.branch import BranchType
 
-@click.group()
+@click.group(cls=HelpOnErrorGroup)
 def cli():
     pass
 
