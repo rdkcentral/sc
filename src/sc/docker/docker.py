@@ -16,6 +16,7 @@ import getpass
 import grp
 import os
 from pathlib import Path
+import posixpath
 import shlex
 import socket
 import subprocess
@@ -589,7 +590,19 @@ class SCDocker:
         )
 
     def _validate_docker_mount_dest(self, dest_dir: str):
-        if any(dest_dir.startswith(root) for root in BANNED_MOUNT_DIRS):
+        if not posixpath.isabs(dest_dir):
+            raise ScDockerException(
+                f"You cannot mount to {dest_dir!r}! "
+                "Mount destinations must be absolute paths."
+            )
+
+        # Verify mount dest after normalization. Use posixpath to avoid
+        # expanding host symlinks.
+        normalized_dest = posixpath.normpath('/' + dest_dir.lstrip('/'))
+        if any(
+            normalized_dest == root or normalized_dest.startswith(root + '/')
+            for root in BANNED_MOUNT_DIRS
+        ):
             raise ScDockerException(
                 f"You cannot mount to {dest_dir}! You cannot mount "
                 f"in any of the following directories {', '.join(BANNED_MOUNT_DIRS)}"
