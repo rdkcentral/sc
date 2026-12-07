@@ -17,11 +17,12 @@ from pathlib import Path
 import re
 
 import click
+from .help import HelpOnErrorGroup
 from lxml.etree import XMLSyntaxError
 from sc_manifest_parser import ProjectElementInterface, ScManifest
 
 
-@click.group()
+@click.group(cls=HelpOnErrorGroup)
 def cli() -> None:
     pass
 
