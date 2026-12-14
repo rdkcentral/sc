@@ -1,4 +1,5 @@
 import shlex
+from pathlib import Path
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -180,7 +181,11 @@ class TestSCDockerRunCommand(unittest.TestCase):
             )
         self.assertEqual(command[-1][:len("bash -c ")], "bash -c ")
         script = shlex.split(command[-1])[2]
-        return script.split(" && ", 2)[-1]
+        # The user's command follows the `cd` into the start folder, however
+        # many setup commands (such as the Coverity PATH export) come first.
+        cd = f"cd {Path.cwd()} && "
+        self.assertIn(cd, script)
+        return script.split(cd, 1)[1]
 
     def test_generate_docker_run_command_keeps_each_arguments_quoting(self):
         """Several arguments reach the container as given (#94)."""
