@@ -11,29 +11,32 @@ SC is a collection of CLI tools, centered around version control and docker work
 ## Table of Contents
 - [Requirements](#requirements)
 - [Installing](#installing)
+- [Workspace navigation](#workspace-navigation)
 
 ## Requirements
 
 * Install Python 3.10+
+* [Git](https://git-scm.com/)
+* [Git LFS](https://git-lfs.com/)
 * Googles git-repo tool, install instructions [here.](https://gerrit.googlesource.com/git-repo)
 * The docker engine must be installed.
     * Installation instructions can be found [here.](https://docs.docker.com/engine/install/)
 * Access to the docker engine
-    * Access to the docker engine, could require privileged permissions, on linux it requires the user to be part of the docker group. See installation instructions above for more about this.
+    * Access to the docker engine, could require privileged permissions, on linux it requires the user to be part of the docker group.
 
 ## Installing
 
-`pip` is the default Python package manager, but Ubuntu 23.04+ prevents global installs. We recommend `uv` (fastest) or `pipx` (isolated global tools) instead of plain `pip`.
+`pip` is the default Python package manager, but Ubuntu 23.04+ prevents global installs. Rather than relying on virtual environments, we recommend `uv` for faster performance and simpler global CLI tool management.
 
-| Method | When to use | Notes |
-| ------ | ----------- | ----- |
-| `uv`   | Default choice | Fastest install / upgrade, simplest global CLI tool management |
-| `pipx` | Existing pipx workflow | Each tool gets its own isolated virtualenv automatically |
-| `pip`  | Already in a venv | Direct, but blocked by PEP 668 on modern distros for global installs |
+### pip
 
-### uv (recommended)
+```shell
+pip install git+https://github.com/rdkcentral/sc.git@main
+```
 
-See the [uv install guide](https://docs.astral.sh/uv/getting-started/installation/).
+### uv
+
+See the uv install guide [here.](https://docs.astral.sh/uv/getting-started/installation/)
 
 ```shell
 # Install sc as a global tool
@@ -41,57 +44,36 @@ uv tool install git+https://github.com/rdkcentral/sc.git@main
 
 sc --help
 
-# Update sc to the latest main
+# Update sc to latest
 uv tool upgrade sc
-
-# Pin to a specific release (recommended for shared / CI hosts)
-uv tool install git+https://github.com/rdkcentral/sc.git@1.0.15
 
 # Uninstall sc
 uv tool uninstall sc
 ```
 
-### pipx
+## Workspace navigation
 
-See the [pipx install guide](https://pipx.pypa.io/stable/installation/).
+For Bash, add this to `~/.bashrc`:
 
-```shell
-# Install sc as a global isolated tool
-pipx install git+https://github.com/rdkcentral/sc.git@main
-
-sc --help
-
-# Update sc to the latest main
-pipx upgrade sc
-
-# Pin to a specific release
-pipx install --force git+https://github.com/rdkcentral/sc.git@1.0.15
-
-# Uninstall sc
-pipx uninstall sc
+```bash
+eval "$(sc go-init bash)"
 ```
 
-### pip
+For Zsh, add this to `~/.zshrc`:
 
-Only inside an activated virtualenv:
-
-```shell
-pip install git+https://github.com/rdkcentral/sc.git@main
+```zsh
+eval "$(sc go-init zsh)"
 ```
 
-### Check your install
+Start a new shell or run the corresponding line in your current shell.
 
-```shell
-sc --version          # show version
-sc docker --help      # confirm docker subcommand is wired up
-```
+From anywhere inside a repo workspace:
 
-If you've installed previously and the version looks out of date, check
-which install path is on `PATH`:
-
-```shell
-which sc
-# uv:    ~/.local/share/uv/tools/sc/bin/sc
-# pipx:  ~/.local/share/pipx/venvs/sc/bin/sc → ~/.local/bin/sc
-# pip:   inside your virtualenv
+```bash
+go project_name       # Navigate by manifest project name or checkout path
+go root               # Workspace root
+go manifest           # .repo/manifests
+go -l                 # List projects without changing directory
+go -v project_name    # Navigate and show manifest attributes/annotations
+go -w project_name    # Whole-word search
 ```

@@ -18,7 +18,11 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import time
 
+from filelock import SoftFileLock, Timeout
+from git import Repo
+from git.exc import GitCommandError, InvalidGitRepositoryError, NoSuchPathError
 from pydantic import BaseModel
 
 from .cloner import Cloner, RefType
@@ -29,6 +33,8 @@ from sc_manifest_parser import ScManifest
 logger = logging.getLogger(__name__)
 
 REPO_CACHE_DIR = Path.home() / ".caches"
+CACHE_LOCK_PATH = REPO_CACHE_DIR / ".sc_lock"
+CACHE_MAX_WAIT = 300
 
 class RepoClonerConfig(BaseModel):
     """
@@ -74,8 +80,24 @@ class RepoCloner(Cloner):
         - Parses the manifest to retrieve projects.
         - Initializes GitFlow for all unlocked projects.
         """
-        reference = self._cache() if self.config.cache else None
+        if self.config.cache:
+            self._clone_with_cache(directory)
+        else:
+            self._clone(directory)
 
+    def _clone_with_cache(self, directory: Path):
+        REPO_CACHE_DIR.mkdir(exist_ok=True)
+
+        lock = SoftFileLock(CACHE_LOCK_PATH)
+        self._acquire_cache_lock(lock)
+
+        try:
+            reference = self._cache()
+            self._clone(directory, reference)
+        finally:
+            lock.release()
+
+    def _clone(self, directory: Path, reference: Path | None = None):
         self._init_repo(directory=directory, reference=reference)
         RepoLibrary.sync(
             directory,
@@ -85,6 +107,20 @@ class RepoCloner(Cloner):
         SCBranching.init(directory)
 
         manifest = ScManifest.from_repo_root(directory / '.repo')
+        for proj in manifest.projects:
+            project_dir = directory / proj.path
+            try:
+                Repo(project_dir).git.lfs("pull")
+            except (InvalidGitRepositoryError, NoSuchPathError):
+                logger.warning(
+                    "Skipping Git LFS for %s, repository missing or invalid",
+                    project_dir
+                )
+            except GitCommandError as e:
+                logger.warning(
+                    "Git LFS pull failed for %s; LFS files may be unavailable: %s",
+                    project_dir, e
+                )
         manifests_dir = Path(directory, '.repo', 'manifests')
         for hook in manifest.post_sync_scripts:
             self._run_post_sync_script(manifests_dir / hook.path)
@@ -95,7 +131,6 @@ class RepoCloner(Cloner):
         Returns:
             Path: The directory of the mirrored cache.
         """
-        REPO_CACHE_DIR.mkdir(exist_ok=True)
         manifest_hostname = self._get_manifest_hostname(self.config.uri)
         host_cache_dir = Path(REPO_CACHE_DIR / manifest_hostname)
         host_cache_dir.mkdir(exist_ok=True)
@@ -138,6 +173,40 @@ class RepoCloner(Cloner):
         except subprocess.CalledProcessError as e:
             logger.error(f"repo init error: {e}")
             sys.exit(1)
+
+    def _acquire_cache_lock(self, lock: SoftFileLock):
+        """Try to acquire cache lock. After a certain time bypass it."""
+        started = time.monotonic()
+        first_warning = False
+
+        logger.info("Acquiring cache lock.")
+        while True:
+            try:
+                lock.acquire(timeout=20)
+                logger.info("Cache lock acquired.")
+                return
+
+            except Timeout:
+                waited = int(time.monotonic() - started)
+                if waited < CACHE_MAX_WAIT:
+                    logger.info(
+                        f"Cache is in use by another process, waited {waited} seconds..."
+                    )
+
+                    if first_warning == False:
+                        logger.info(f"SC will wait for {CACHE_MAX_WAIT} seconds before bypassing.")
+                        logger.info(
+                            "The cache is user specific, if you believe there is no way your cache "
+                            f"should be in use you could try deleting the lock: {CACHE_LOCK_PATH}")
+                        first_warning = True
+                else:
+                    logger.warning(
+                        f"Cache remained locked past the set wait time of {CACHE_MAX_WAIT} seconds. "
+                        "Force proceeding without acquiring cache lock..."
+                    )
+                    lock.break_lock()
+                    lock.acquire()
+                    return
 
     def _get_manifest_hostname(self, url: str) -> str:
         """Extracts the hostname from a given URL.

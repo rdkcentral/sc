@@ -23,6 +23,12 @@ logger = logging.getLogger(__name__)
 class Reset(Command):
     def _reset_repo(self, dir: Path | str, revision: str):
         subprocess.run(
+            ["git", "clean", "-fdx", "-e", ".repo*"],
+            cwd = dir,
+            encoding = "utf-8",
+            check = False,
+        )
+        subprocess.run(
             ["git", "reset", "--hard", revision],
             cwd = dir,
             encoding = "utf-8",
@@ -35,7 +41,4 @@ class Reset(Command):
     def run_repo_command(self):
         manifest = ScManifest.from_repo_root(self.top_dir / '.repo')
         for project in manifest.projects:
-            if project.lock_status is not None:
-                continue
-
             self._reset_repo(self.top_dir / project.path, project.revision)

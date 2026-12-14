@@ -14,7 +14,7 @@
 from collections.abc import Iterable
 
 from .models import CodeReview
-from .exceptions import RemoteUrlNotFound
+from sc.exceptions import ConfigError
 from .git_flow_branch_strategy import GitFlowBranchStrategy
 from .git_instances import GitFactory, GitInstance
 from .models import RepoInfo
@@ -31,18 +31,11 @@ class GitHostService:
         self._factory = factory or GitFactory()
         self._branch_strategy = branch_strategy or GitFlowBranchStrategy()
 
-    def get_git_review_data(self, repo_info: RepoInfo) -> CodeReview | None:
-        git_instance = self._create_git_instance(repo_info.remote_url)
-        return git_instance.get_code_review(repo_info.repo_slug, repo_info.branch)
-
-    def get_create_cr_url(
-        self,
-        repo_info: RepoInfo,
-    ) -> str:
+    def get_code_review_data(self, repo_info: RepoInfo) -> CodeReview:
         git_instance = self._create_git_instance(repo_info.remote_url)
         target_branch = self._branch_strategy.get_target_branch(
             repo_info.directory, repo_info.branch)
-        return git_instance.get_create_cr_url(repo_info.repo_slug, repo_info.branch, target_branch)
+        return git_instance.get_code_review(repo_info.repo_slug, repo_info.branch, target_branch)
 
     def _create_git_instance(self, remote_url: str) -> GitInstance:
         remote_pattern = _match_remote_pattern(
@@ -70,5 +63,5 @@ def _match_remote_pattern(remote_url: str, url_patterns: Iterable[str]) -> str:
     for pattern in url_patterns:
         if pattern in remote_url:
             return pattern
-    raise RemoteUrlNotFound(f"{remote_url} doesn't match any patterns! \n"
+    raise ConfigError(f"{remote_url} doesn't match any patterns! \n"
                             f"Remote patterns found: {', '.join(url_patterns)}")

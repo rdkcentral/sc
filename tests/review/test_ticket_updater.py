@@ -1,10 +1,12 @@
+#!/usr/bin/env python3
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import Mock, MagicMock, patch
 
 from sc.review.ticket_updater import TicketUpdater
-from sc.review.exceptions import ReviewException, TicketIdentifierNotFound
-from sc.review.models import CodeReview, RepoInfo
-
+from sc.services.tickets.exceptions import TicketIdentifierNotFound
+from sc.services.tickets.ticket import Ticket
+from sc.exceptions import ScError
+from sc.review.models import CodeReview, CRStatus, RepoInfo
 
 class TestTicketUpdater(unittest.TestCase):
 
@@ -14,7 +16,7 @@ class TestTicketUpdater(unittest.TestCase):
         self.git_service = MagicMock()
         self.prompter = MagicMock()
 
-        self.review = TicketUpdater(
+        self.ticket_updater = TicketUpdater(
             repo_source=self.repo_source,
             ticket_service=self.ticket_service,
             git_service=self.git_service,
@@ -41,122 +43,91 @@ class TestTicketUpdater(unittest.TestCase):
 
     @patch("builtins.print")
     def test_run_happy_path(self, mock_print):
-        cr = CodeReview(status="OPEN", url="http://cr")
-        self.git_service.get_git_review_data.return_value = cr
-        self.ticket_service.match_branch.return_value = ("ABC", "123")
+        cr = CodeReview(status="OPEN", url="http://cr", create_url=None)
+        self.git_service.get_code_review_data.return_value = cr
+        ticket = Mock(spec=Ticket)
+        self.ticket_service.get_ticket_from_branch.return_value = ticket
 
         # Use this ticket? yes. Update ticket? yes.
         self.prompter.yn.side_effect = [True, True]
 
-        self.review.run()
+        self.ticket_updater.run()
 
-        self.ticket_service.resolve.assert_called_once_with("ABC", "123")
-        self.git_service.get_git_review_data.assert_called_once_with(self.repo_info)
-        self.ticket_service.update.assert_called_once()
+        self.ticket_service.get_ticket_from_branch.assert_called_once_with("feature/test")
+        self.git_service.get_code_review_data.assert_called_once_with(self.repo_info)
+        ticket.add_comment.assert_called_once()
 
     @patch("builtins.print")
     def test_run_ticket_not_found_fallback(self, mock_print):
-        self.ticket_service.match_branch.side_effect = TicketIdentifierNotFound("err")
-        self.ticket_service.prompt_ticket.return_value = ("ABC", "123")
-        self.git_service.get_git_review_data.return_value = CodeReview(status=None, url=None)
+        self.ticket_service.get_ticket_from_branch.side_effect = TicketIdentifierNotFound("err")
+        ticket = Mock(spec=Ticket)
+        self.ticket_service.prompt_ticket.return_value = ticket
+        self.git_service.get_code_review_data.return_value = CodeReview(status=None, url=None, create_url="donut")
 
-        # Use this ticket? yes. Update ticket? no.
-        self.prompter.yn.side_effect = [True, False]
+        # Use this ticket? yes. Refresh code review? no. Update ticket? no.
+        self.prompter.yn.side_effect = [True, False, False]
 
-        self.review.run()
+        self.ticket_updater.run()
 
         self.ticket_service.prompt_ticket.assert_called_once()
-        self.ticket_service.resolve.assert_called_once_with("ABC", "123")
-        self.ticket_service.update.assert_not_called()
+        ticket.add_comment.assert_not_called()
 
     @patch("builtins.print")
     def test_ticket_unable_to_resolve_fallback(self, mock_print):
-        self.ticket_service.match_branch.return_value = ("ABC", "123")
-        self.ticket_service.prompt_ticket.return_value = ("DEF", "456")
-
-        fallback_ticket = MagicMock(id=2, url="http://fallback-ticket", title="Fallback title")
-        fallback_ticket.to_terminal.return_value = "fallback ticket terminal output"
-
-        self.ticket_service.resolve.side_effect = [
-            ReviewException("cannot resolve"),
-            ("ticket_instance", fallback_ticket),
-        ]
+        self.ticket_service.get_ticket_from_branch.side_effect = ScError("cannot resolve")
+        ticket = Mock(spec=Ticket)
+        self.ticket_service.prompt_ticket.return_value = ticket
 
         self.prompter.yn.return_value = True
 
-        ticket_instance, ticket = self.review._get_ticket_and_instance()
+        result = self.ticket_updater._get_ticket()
 
+        self.ticket_service.get_ticket_from_branch.assert_called_once()
         self.ticket_service.prompt_ticket.assert_called_once()
-        self.assertEqual(self.ticket_service.resolve.call_count, 2)
-        self.assertEqual(ticket_instance, "ticket_instance")
-        self.assertEqual(ticket, fallback_ticket)
+        self.assertEqual(result, ticket)
 
     @patch("builtins.print")
     def test_user_rejects_detected_ticket_and_enters_new_ticket(self, mock_print):
-        self.ticket_service.match_branch.return_value = ("ABC", "123")
-        self.ticket_service.prompt_ticket.return_value = ("DEF", "456")
-
-        detected_ticket = MagicMock(id=1, url="http://detected-ticket", title="Detected")
-        detected_ticket.to_terminal.return_value = "detected ticket"
-
-        manual_ticket = MagicMock(id=2, url="http://manual-ticket", title="Manual")
-        manual_ticket.to_terminal.return_value = "manual ticket"
-
-        self.ticket_service.resolve.side_effect = [
-            ("detected_instance", detected_ticket),
-            ("manual_instance", manual_ticket),
-        ]
+        detected_ticket = Mock(spec=Ticket)
+        self.ticket_service.get_ticket_from_branch.return_value = detected_ticket
+        manual_ticket = Mock(spec=Ticket)
+        self.ticket_service.prompt_ticket.return_value = manual_ticket
 
         # Use detected ticket? no. Use manual ticket? yes.
         self.prompter.yn.side_effect = [False, True]
 
-        ticket_instance, ticket = self.review._get_ticket_and_instance()
+        ticket = self.ticket_updater._get_ticket()
 
-        self.assertEqual(ticket_instance, "manual_instance")
         self.assertEqual(ticket, manual_ticket)
+        self.ticket_service.get_ticket_from_branch.assert_called_once()
         self.ticket_service.prompt_ticket.assert_called_once()
-        self.assertEqual(self.ticket_service.resolve.call_count, 2)
-
-    @patch("builtins.print")
-    def test_run_git_failure_creates_url(self, mock_print):
-        self.ticket_service.match_branch.return_value = ("ABC", "123")
-        self.git_service.get_git_review_data.return_value = None
-        self.git_service.get_create_cr_url.return_value = "http://create"
-
-        # Use this ticket? yes. Update ticket? no.
-        self.prompter.yn.side_effect = [True, False]
-
-        self.review.run()
-
-        self.git_service.get_create_cr_url.assert_called_once_with(self.repo_info)
-        self.ticket_service.update.assert_not_called()
 
     def test_create_comment_data(self):
         cr = CodeReview(status="OPEN", url="http://cr")
         ticket = MagicMock(url="http://ticket", title="Ticket title")
 
-        result = self.review._create_comment_data(self.repo_info, ticket, cr, None)
+        result = self.ticket_updater._create_comment_data(self.repo_info, ticket, cr)
 
         self.assertEqual(result.ticket_url, "http://ticket")
         self.assertEqual(result.ticket_title, "Ticket title")
-        self.assertEqual(result.review_status, "OPEN")
-        self.assertEqual(result.review_url, "http://cr")
+        self.assertEqual(result.code_review.status, "OPEN")
+        self.assertEqual(result.code_review.url, "http://cr")
 
     def test_create_comment_data_no_cr(self):
         ticket = MagicMock(url="http://ticket", title="Ticket title")
+        cr = CodeReview(url=None, status=CRStatus.NOT_CREATED, create_url="http://create")
 
-        result = self.review._create_comment_data(
+        result = self.ticket_updater._create_comment_data(
             self.repo_info,
             ticket,
-            None,
-            "http://create"
+            cr
         )
 
         self.assertEqual(result.ticket_url, "http://ticket")
         self.assertEqual(result.ticket_title, "Ticket title")
-        self.assertEqual(result.review_status, "Not Created")
-        self.assertIsNone(result.review_url)
-        self.assertEqual(result.create_cr_url, "http://create")
+        self.assertEqual(result.code_review.status, "Not Created")
+        self.assertIsNone(result.code_review.url)
+        self.assertEqual(result.code_review.create_url, "http://create")
 
     def test_generate_combined_terminal_comment(self):
         c1 = MagicMock()
@@ -165,7 +136,7 @@ class TestTicketUpdater(unittest.TestCase):
         c2 = MagicMock()
         c2.to_terminal.return_value = "B"
 
-        result = self.review._generate_combined_terminal_comment([c1, c2])
+        result = self.ticket_updater._generate_combined_terminal_comment([c1, c2])
 
         self.assertEqual(result, f"A\n{'-'*100}\nB")
 
@@ -176,10 +147,38 @@ class TestTicketUpdater(unittest.TestCase):
         c2 = MagicMock()
         c2.to_ticket.return_value = "B"
 
-        result = self.review._generate_combined_ticket_comment([c1, c2])
+        result = self.ticket_updater._generate_combined_ticket_comment([c1, c2])
 
         self.assertEqual(result, f"A\n{'-'*100}\nB")
 
+    def test_refresh_code_reviews(self):
+        ticket = Mock(spec=Ticket)
+        self.ticket_service.get_ticket_from_branch.return_value = ticket
+
+        first_cr = CodeReview(
+            status=CRStatus.NOT_CREATED,
+            url=None,
+            create_url="http://create"
+        )
+        refreshed_cr = CodeReview(
+            status="OPEN",
+            url="http://cr",
+            create_url=None
+        )
+
+        self.git_service.get_code_review_data.side_effect = [
+            first_cr,
+            refreshed_cr,
+        ]
+
+        # Accept ticket, then refresh, then don't update ticket.
+        self.prompter.yn.side_effect = [True, True, False]
+
+        self.ticket_updater.run()
+
+        self.assertEqual(self.git_service.get_code_review_data.call_count, 2)
+        self.git_service.get_code_review_data.assert_any_call(self.repo_info)
+        ticket.add_comment.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()

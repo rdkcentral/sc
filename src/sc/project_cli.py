@@ -13,10 +13,11 @@
 # limitations under the License.
 
 import click
+from .help import HelpOnErrorGroup
 
 from sc.branching import SCBranching
 
-@click.group()
+@click.group(cls=HelpOnErrorGroup)
 def cli():
     pass
 
@@ -34,6 +35,13 @@ def clean():
 def status():
     """Show the working tree status."""
     SCBranching.status()
+
+@cli.command()
+@click.option("-f", "--force-sync", is_flag=True, help="Force syncing.")
+@click.option("-n", "--no-checkout", is_flag=True, help="Leave the projects in a detached head state.")
+def sync(force_sync, no_checkout):
+    """Shorthand for sc pull for the current branch."""
+    SCBranching.sync(force_sync, no_checkout)
 
 @cli.command()
 def reset():
@@ -120,6 +128,14 @@ def show_group(group):
     """List groups or show information about a group."""
     SCBranching.group_show(group)
 
+@show.command(name="merged_release")
+@click.option("-p", "--previous-release", help="Previous release tag.")
+@click.option("-c", "--current-release", help="Newer release tag, defaults to latest develop.")
+@click.option("-w", "--wiki", is_flag=True, help="Print in a wiki pastable format.")
+def show_merged_release(previous_release, current_release, wiki):
+    """Show which tickets have been merged between two releases."""
+    SCBranching.show_merged_release(previous_release, current_release, wiki)
+
 
 @cli.group()
 def group():
@@ -171,3 +187,39 @@ def group_show(group):
 def group_tag(group, tag, message, push):
     """Tag all projects in a group."""
     SCBranching.group_tag(group, tag, message, push)
+
+@cli.group()
+def branch():
+    """Perform actions on branches."""
+    pass
+
+@branch.command(name="rename")
+@click.argument("old_branch")
+@click.argument("new_branch")
+@click.option("-l", "--local-only", is_flag=True, help="Rename locally not on remote.")
+@click.option("-g", "--git-only", is_flag=True, help="Rename current git repo not all Repo workspace.")
+def branch_rename(old_branch, new_branch, local_only, git_only):
+    """Rename a branch."""
+    SCBranching.branch_rename(old_branch, new_branch, local_only, git_only)
+
+@branch.command(name="show")
+def branch_show():
+    """Show information about branch status."""
+    SCBranching.show_branch()
+
+@branch.command(name="rm_merged")
+@click.option("-n", "--no-merged", is_flag=True, help="Show not merged branches instead.")
+@click.option("-a", "--all", is_flag=True, help="Show all branches.")
+@click.option("-y", "--yes", is_flag=True, help="Auto yes (no-prompt).")
+@click.option("-g", "--git", is_flag=True, help="Perform on a single git repo.")
+@click.option("-d", "--dry", is_flag=True, help="Perform dry run.")
+def branch_rm_merged(no_merged, all, yes, git, dry):
+    """Delete feature branches which have been merged."""
+    SCBranching.branch_rm_merged(no_merged, all, yes, git, dry)
+
+@cli.command()
+@click.option("-c", "--config", help="Path to the build config YAML.")
+@click.argument("arguments", nargs=-1)
+def build(config, arguments):
+    """Run build commands using a predefined config."""
+    SCBranching.build(config, arguments)
