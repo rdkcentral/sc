@@ -1,3 +1,4 @@
+import shlex
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -152,6 +153,39 @@ class TestSCDockerRunCommand(unittest.TestCase):
 
         self.assertFalse(any(arg.startswith("--cpus=") for arg in command))
         self.assertIn("--cpuset-cpus=0-5", command)
+
+
+    def test_generate_docker_run_command_keeps_the_command_quoting(self):
+        """Each argument reaches the container as given (#94)."""
+        sc_docker = SCDocker.__new__(SCDocker)
+        sc_docker.config_manager = MagicMock()
+        sc_docker.config_manager.cpu_limit = 0
+        sc_docker._stdout_connected_to_terminal = MagicMock(return_value=False)
+        sc_docker._get_docker_group_id = MagicMock(return_value=None)
+        argv = ("printf", "[%s]\\n", "a  b", "c;d", "$HOME", "it's")
+
+        with (
+            patch("sc.docker.docker.STANDARD_MOUNT_DIRS", []),
+            patch.dict(
+                "os.environ",
+                {"HOME": "/home/test-user", "USER": "test-user"},
+                clear=True,
+            ),
+        ):
+            command = sc_docker._generate_docker_run_command(
+                image="ghcr.io/example/image",
+                tag="latest",
+                container_name="example",
+                image_name="image",
+                x11=False,
+                volumes=(),
+                command=argv,
+            )
+
+        self.assertEqual(command[-1][:len("bash -c ")], "bash -c ")
+        script = shlex.split(command[-1])[2]
+        user_command = script.split(" && ")[-1]
+        self.assertEqual(tuple(shlex.split(user_command)), argv)
 
 
 if __name__ == "__main__":

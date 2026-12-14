@@ -536,7 +536,7 @@ class SCDocker:
 
         bash_commands += [f"cd {str(Path.cwd())}"]
         if command:
-            bash_commands += [" ".join(command)]
+            bash_commands += [shlex.join(command)]
 
         return [
             *docker_args,
