@@ -1,0 +1,43 @@
+# sc: git flow branching
+
+sc runs git flow across the whole workspace. In a single git repository it acts on that repository. In a `repo` workspace it acts on every project in the manifest and on the manifest repository in `.repo/manifests`.
+
+## Set up
+
+`sc init` turns on git flow in each project (and the manifest) once per workspace. A command that needs git flow fails until it has run. `sc show repo_flow_config` shows the result.
+
+## Branch types
+
+| Type | Start | Base | Finish merges into |
+| --- | --- | --- | --- |
+| feature | `sc feature start NAME` | develop | develop |
+| release | `sc release start VERSION` | develop | master and develop, tagged |
+| hotfix | `sc hotfix start VERSION BASE` | a support branch | its base |
+| support | `sc support start VERSION BASE` | a tag | (long-lived) |
+
+Each type has `checkout NAME`, `pull`, `push`, `list` and (except support) `delete` and `finish`. `develop` and `master` have `checkout`, `pull` and `push`.
+
+## What publishes
+
+- **`start` pushes in a `repo` workspace:** it creates the branch in every project and commits and pushes a new branch of the manifest to origin. Ask before starting a branch there.
+- `push` pushes every project's branch, then, in a `repo` workspace, writes each project's new revision into the manifest and pushes the manifest.
+- `finish` runs `git flow finish` in every project, then in the manifest. A conflict stops it with the project named.
+- `delete -r` also deletes the remote branches.
+
+## Day to day
+
+```bash
+sc feature start 123-short-name   # branch everything from develop
+sc status                         # what changed, per project
+sc feature push                   # publish the branch (ask first)
+sc develop pull                   # bring develop in, at the start of work
+sc feature finish                 # merge into develop (ask first)
+```
+
+`pull`, `sync`, `develop pull` and the other pulls take `-f/--force-sync` and `-n/--no-checkout` (leave projects detached). `checkout` takes `-f/--force` and `-v/--verify` (run the post-sync hooks without prompting).
+
+## Branches
+
+- `sc branch show`: which branch each project is on.
+- `sc branch rename OLD NEW`: rename locally and on the remote; `-l` local only, `-g` the current git repo only.
+- `sc branch rm_merged`: delete merged feature branches. Run with `-d` first for a dry run; `-n` lists unmerged branches instead, `-a` all branches, `-g` one repo, `-y` no prompt.
