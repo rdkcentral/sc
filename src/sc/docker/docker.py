@@ -535,7 +535,11 @@ class SCDocker:
             bash_commands += [f"export PATH={coverity_dir}:$PATH"]
 
         bash_commands += [f"cd {str(Path.cwd())}"]
-        if command:
+        if len(command) == 1:
+            # One argument is a shell script, as in `sc docker run IMG "a && b"`.
+            bash_commands += [command[0]]
+        elif command:
+            # Several arguments are an argv: quote each so it arrives as given.
             bash_commands += [shlex.join(command)]
 
         return [

@@ -155,15 +155,12 @@ class TestSCDockerRunCommand(unittest.TestCase):
         self.assertIn("--cpuset-cpus=0-5", command)
 
 
-    def test_generate_docker_run_command_keeps_the_command_quoting(self):
-        """Each argument reaches the container as given (#94)."""
+    def _user_command(self, argv):
         sc_docker = SCDocker.__new__(SCDocker)
         sc_docker.config_manager = MagicMock()
         sc_docker.config_manager.cpu_limit = 0
         sc_docker._stdout_connected_to_terminal = MagicMock(return_value=False)
         sc_docker._get_docker_group_id = MagicMock(return_value=None)
-        argv = ("printf", "[%s]\\n", "a  b", "c;d", "$HOME", "it's")
-
         with (
             patch("sc.docker.docker.STANDARD_MOUNT_DIRS", []),
             patch.dict(
@@ -181,12 +178,19 @@ class TestSCDockerRunCommand(unittest.TestCase):
                 volumes=(),
                 command=argv,
             )
-
         self.assertEqual(command[-1][:len("bash -c ")], "bash -c ")
         script = shlex.split(command[-1])[2]
-        user_command = script.split(" && ")[-1]
-        self.assertEqual(tuple(shlex.split(user_command)), argv)
+        return script.split(" && ", 2)[-1]
 
+    def test_generate_docker_run_command_keeps_each_arguments_quoting(self):
+        """Several arguments reach the container as given (#94)."""
+        argv = ("printf", "[%s]\\n", "a  b", "c;d", "$HOME", "it's")
+        self.assertEqual(tuple(shlex.split(self._user_command(argv))), argv)
+
+    def test_generate_docker_run_command_runs_one_argument_as_a_script(self):
+        """One argument is a shell script, as the docs show: "echo a && echo b"."""
+        self.assertEqual(self._user_command(("echo a && echo $HOME",)),
+                         "echo a && echo $HOME")
 
 if __name__ == "__main__":
     unittest.main()
