@@ -1,3 +1,5 @@
+import shlex
+from pathlib import Path
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -153,6 +155,47 @@ class TestSCDockerRunCommand(unittest.TestCase):
         self.assertFalse(any(arg.startswith("--cpus=") for arg in command))
         self.assertIn("--cpuset-cpus=0-5", command)
 
+
+    def _user_command(self, argv):
+        sc_docker = SCDocker.__new__(SCDocker)
+        sc_docker.config_manager = MagicMock()
+        sc_docker.config_manager.cpu_limit = 0
+        sc_docker._stdout_connected_to_terminal = MagicMock(return_value=False)
+        sc_docker._get_docker_group_id = MagicMock(return_value=None)
+        with (
+            patch("sc.docker.docker.STANDARD_MOUNT_DIRS", []),
+            patch.dict(
+                "os.environ",
+                {"HOME": "/home/test-user", "USER": "test-user"},
+                clear=True,
+            ),
+        ):
+            command = sc_docker._generate_docker_run_command(
+                image="ghcr.io/example/image",
+                tag="latest",
+                container_name="example",
+                image_name="image",
+                x11=False,
+                volumes=(),
+                command=argv,
+            )
+        self.assertEqual(command[-1][:len("bash -c ")], "bash -c ")
+        script = shlex.split(command[-1])[2]
+        # The user's command follows the `cd` into the start folder, however
+        # many setup commands (such as the Coverity PATH export) come first.
+        cd = f"cd {Path.cwd()} && "
+        self.assertIn(cd, script)
+        return script.split(cd, 1)[1]
+
+    def test_generate_docker_run_command_keeps_each_arguments_quoting(self):
+        """Several arguments reach the container as given (#94)."""
+        argv = ("printf", "[%s]\\n", "a  b", "c;d", "$HOME", "it's")
+        self.assertEqual(tuple(shlex.split(self._user_command(argv))), argv)
+
+    def test_generate_docker_run_command_runs_one_argument_as_a_script(self):
+        """One argument is a shell script, as the docs show: "echo a && echo b"."""
+        self.assertEqual(self._user_command(("echo a && echo $HOME",)),
+                         "echo a && echo $HOME")
 
 if __name__ == "__main__":
     unittest.main()
