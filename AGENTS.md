@@ -1,6 +1,6 @@
 # sc: working on the repository
 
-For agents and people changing sc. To **use** sc, read the skill: [skills/sc/SKILL.md](skills/sc/SKILL.md), with its reference beside it in [skills/sc/reference/](skills/sc/reference/). `CLAUDE.md` and `.github/copilot-instructions.md` are symlinks to this file.
+For agents and people changing sc. To **use** sc, read the skill: [skills/sc/SKILL.md](skills/sc/SKILL.md), with its reference beside it in [skills/sc/reference/](skills/sc/reference/). `.github/copilot-instructions.md` is a symlink to this file.
 
 ## Layout
 
