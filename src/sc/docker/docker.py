@@ -17,6 +17,7 @@ import grp
 import os
 from pathlib import Path
 import posixpath
+import re
 import shlex
 import socket
 import subprocess
@@ -153,6 +154,7 @@ class SCDocker:
     # ──────────────────────── REGISTRY & AUTH HELPERS ────────────────────────
 
     def _validate_registry_on_login(self, registry_url: str):
+        self._validate_registry_format(registry_url)
         if self.config_manager.is_registry_allowed(registry_url):
             return
 
@@ -161,6 +163,31 @@ class SCDocker:
         for reg in self.config_manager.whitelist:
             click.echo(f"- {reg}")
         sys.exit(1)
+
+    @staticmethod
+    def _validate_registry_format(registry: str):
+        """Reject a registry that is not <host>/<namespace> (#64)."""
+        def reject(reason):
+            click.secho(f"ERROR: invalid registry URL '{registry}': {reason}.", fg="red")
+            click.secho("Expected <host>/<namespace>, e.g. ghcr.io/myorg or "
+                        "your.artifactory.com/docker-registry.", fg="red")
+            sys.exit(1)
+
+        if not registry:
+            reject("empty")
+        if any(c.isspace() for c in registry):
+            reject("contains whitespace")
+        if "://" in registry:
+            reject("drop the scheme (https://)")
+        if registry.endswith("/"):
+            reject("drop the trailing /")
+        host, _, path = registry.partition("/")
+        if not host or not path:
+            reject("missing /<namespace>")
+        if not re.match(r"^[a-zA-Z0-9][a-zA-Z0-9._:-]*$", host):
+            reject(f"host '{host}' has invalid characters")
+        if not re.match(r"^[a-zA-Z0-9][a-zA-Z0-9._/-]*$", path):
+            reject(f"namespace '{path}' has invalid characters")
 
     def _validate_images(self, images: list, registry_url: str):
         if not images:
@@ -194,7 +221,7 @@ class SCDocker:
         click.echo("Example (GitHub): ghcr.io/organisation")
         click.echo("Example (Artifactory): your.artifactory.com/docker-registry")
 
-        registry_url = click.prompt("> ")
+        registry_url = click.prompt("> ").strip()
         self._validate_registry_on_login(registry_url)
 
         return registry_url
