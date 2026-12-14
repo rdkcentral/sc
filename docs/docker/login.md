@@ -16,11 +16,7 @@ Must include both the **host** and the **namespace** (path), separated by `/`.
 | GHCR          | `ghcr.io/myorg`                          |
 | Artifactory   | `your.artifactory.com/docker-registry`   |
 
-> [!IMPORTANT]
-> Don't paste the prompt prefix (`> : `) into the answer — paste only the
-> URL. Whitespace and leading prompt prefixes are stripped + validated,
-> and `sc` will reject the input with a clear error if the URL doesn't
-> match the expected `host/namespace` shape (see [#64](https://github.com/rdkcentral/sc/issues/64)).
+No scheme (`https://`) and no trailing `/`.
 
 ## 2. Registry Type
 
@@ -81,19 +77,12 @@ chmod 600 ~/.netrc
 
 ## Troubleshooting
 
-### `not enough values to unpack (expected 2, got 1)` or `No authenticators found for machine '> : …'`
-
-You likely pasted with the prompt prefix included (e.g. `> : ghcr.io/myorg`)
-or omitted the namespace. Re-run `sc docker login` and paste the URL only
-— `<host>/<namespace>`, no prefix, no trailing slash. Fixed by validation
-added in [#64](https://github.com/rdkcentral/sc/issues/64).
-
 ### "WARNING: You have not logged into any registries…"
 
 If you only need to run an image you already have pulled, skip login:
 
 ```shell
-sc docker run <image> --local /bin/bash
+sc docker run --local <image> /bin/bash
 ```
 
 ### Token rejected with `Bad Credentials`

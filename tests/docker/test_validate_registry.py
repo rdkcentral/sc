@@ -15,7 +15,7 @@
 """Tests for registry URL validation in sc.docker.docker (issue #64)."""
 
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from click.testing import CliRunner
 
@@ -25,7 +25,10 @@ from sc.docker.docker import SCDocker
 def _make_sc_docker(whitelist=None):
     """Build a SCDocker with the bits we don't exercise stubbed out."""
     sc = SCDocker.__new__(SCDocker)
-    sc.whitelisted_registries = whitelist
+    sc.config_manager = MagicMock()
+    sc.config_manager.whitelist = whitelist or []
+    sc.config_manager.is_registry_allowed.side_effect = (
+        lambda url: not whitelist or url in whitelist)
     return sc
 
 
@@ -89,6 +92,10 @@ class TestValidateRegistryOnLogin(unittest.TestCase):
     def test_just_a_slash_exits(self):
         with self.assertRaises(SystemExit):
             self.sc._validate_registry_on_login("/")
+
+    def test_trailing_slash_exits(self):
+        with self.assertRaises(SystemExit):
+            self.sc._validate_registry_on_login("ghcr.io/myorg/")
 
     def test_localhost_registry_is_accepted(self):
         # `localhost/myrepo` is a perfectly valid local-registry URL.
