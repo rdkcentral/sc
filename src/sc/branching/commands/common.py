@@ -50,6 +50,12 @@ def require_clean_working_tree(top_dir: Path, manifest: ScManifest):
     """Error if a project or the manifest has a dirty working tree."""
     validate_project_repos(top_dir, manifest)
     paths = [top_dir / p.path for p in manifest.projects]
+    # Submanifests are read only but syncing can still move them.
+    for sub in manifest.load_submanifests():
+        sub_paths = [sub.checkout_dir / p.path for p in sub.projects]
+        # Projects outside of the client's groups aren't checked out.
+        paths.extend(path for path in sub_paths if path.exists())
+        paths.append(sub.manifests_dir)
     paths.append(top_dir / '.repo' / 'manifests')
 
     errors = []

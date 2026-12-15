@@ -18,11 +18,13 @@ import sys
 
 from git import GitCommandError, Repo
 
+from .. import submanifests
 from ..branch import Branch
 from .command import Command
 from . import common
 from git_flow_library import GitFlowLibrary
 from repo_library import RepoLibrary
+from sc.git_lfs import git_lfs
 from sc_manifest_parser import ScManifest
 
 logger = logging.getLogger(__name__)
@@ -56,6 +58,8 @@ class Checkout(Command):
             logger.error(f"Branch {self.branch.name} not found on manifest!")
             sys.exit(1)
 
+        submanifests.update_submanifests(self.top_dir, self.force)
+
         RepoLibrary.sync(
             self.top_dir,
             force_sync=self.force,
@@ -84,5 +88,5 @@ class Checkout(Command):
             if remote_branch in [project_repo.remotes[project.remote].refs]:
                 project_repo.git.branch('-u', remote_branch, proj_branch_name)
 
-            project_repo.git.lfs('fetch')
-            project_repo.git.lfs('checkout')
+            git_lfs(project_repo, 'fetch')
+            git_lfs(project_repo, 'checkout')

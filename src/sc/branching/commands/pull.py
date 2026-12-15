@@ -18,10 +18,12 @@ import sys
 
 from git import GitCommandError, Repo
 
+from .. import submanifests
 from ..branch import Branch
 from .command import Command
 from . import common
 from repo_library import RepoLibrary
+from sc.git_lfs import git_lfs
 from sc_manifest_parser import ScManifest
 
 logger = logging.getLogger(__name__)
@@ -50,6 +52,8 @@ class Pull(Command):
             sys.exit(1)
 
         manifests_repo.remotes.origin.pull()
+
+        submanifests.update_submanifests(self.top_dir)
 
         RepoLibrary.sync(self.top_dir, force_sync=self.force_sync, detach=True)
 
@@ -83,7 +87,7 @@ class Pull(Command):
             if remote_branch in remote_refs:
                 project_repo.git.branch('-u', remote_branch, proj_branch_name)
 
-            project_repo.git.lfs('pull')
+            git_lfs(project_repo, 'pull')
 
         if errors:
             logger.error("Failed to merge pull in:\n" + "\n".join(errors))

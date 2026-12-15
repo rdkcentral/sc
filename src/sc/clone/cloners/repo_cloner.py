@@ -28,6 +28,7 @@ from pydantic import BaseModel
 from .cloner import Cloner, RefType
 from repo_library import RepoLibrary
 from sc.branching import SCBranching
+from sc.git_lfs import git_lfs
 from sc_manifest_parser import ScManifest
 
 logger = logging.getLogger(__name__)
@@ -110,7 +111,7 @@ class RepoCloner(Cloner):
         for proj in manifest.projects:
             project_dir = directory / proj.path
             try:
-                Repo(project_dir).git.lfs("pull")
+                git_lfs(Repo(project_dir), "pull")
             except (InvalidGitRepositoryError, NoSuchPathError):
                 logger.warning(
                     "Skipping Git LFS for %s, repository missing or invalid",
