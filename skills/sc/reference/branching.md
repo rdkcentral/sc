@@ -27,12 +27,14 @@ Each type has `checkout NAME`, `pull`, `push`, `list` and (except support) `dele
 ## Day to day
 
 ```bash
+sc develop pull                   # every project onto an up-to-date develop
 sc feature start 123-short-name   # branch everything from develop
 sc status                         # what changed, per project
 sc feature push                   # publish the branch (ask first)
-sc develop pull                   # bring develop in, at the start of work
 sc feature finish                 # merge into develop (ask first)
 ```
+
+`sc develop pull` checks out `develop` in every project and the manifest, so run it before `feature start`, never on a feature branch: `finish` must start from the feature branch. When to bring `develop` in, how branches are named, and how commits and PRs are written are the git flow rules, in the `git-flow` core skill ([ut-core #284](https://github.com/rdkcentral/ut-core/issues/284)); this page is only how sc carries them out.
 
 `pull`, `sync`, `develop pull` and the other pulls take `-f/--force-sync` and `-n/--no-checkout` (leave projects detached). `checkout` takes `-f/--force` and `-v/--verify` (run the post-sync hooks without prompting).
 
