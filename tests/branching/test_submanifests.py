@@ -78,6 +78,18 @@ class TestSubmanifests(TestSubmanifestsBase):
         self.assertEqual(Repo(top_dir / proj.name).active_branch.name, "develop")
         self.assert_at_pin(top_dir, sub, "develop")
 
+    def test_checkout_in_client_cloned_from_cache(self):
+        self.repo_client.add_branches(["master", "develop", "feature/donut"])
+        proj = self.repo_client.add_project()
+        sub = self.repo_client.add_submanifest()
+        top_dir = self.repo_client.create("develop", cache=True)
+
+        for branch in [["feature", "checkout", "donut"], ["develop", "checkout"]]:
+            subprocess.run(["sc", *branch], cwd=top_dir, check=True)
+
+        self.assertEqual(Repo(top_dir / proj.name).active_branch.name, "develop")
+        self.assert_at_pin(top_dir, sub, "develop")
+
     def test_checkout_error_with_change_in_submanifest_project(self):
         self.repo_client.add_branches(["master", "develop", "feature/donut"])
         self.repo_client.add_project()

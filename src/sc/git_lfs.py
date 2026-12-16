@@ -21,10 +21,11 @@ def git_lfs(repo: Repo, *args: str) -> str:
     """Run `git lfs <args>` in a repo.
 
     When a manifest has submanifests, repo shares project objects through relative
-    paths in objects/info/alternates. Older git-lfs (seen with 3.0.2) cannot resolve
-    those and fails with "missing object", so pass them to it as absolute paths.
+    paths in objects/info/alternates. git-lfs cannot resolve those and fails with
+    "missing object", so pass them to it as absolute paths.
     """
-    alternates = _absolute_alternates(repo)
+    objects_dir = (Path(repo.git_dir) / "objects").resolve()
+    alternates = [str(path) for path in _find_alternates(objects_dir)]
     if not alternates:
         return repo.git.lfs(*args)
 
@@ -33,17 +34,24 @@ def git_lfs(repo: Repo, *args: str) -> str:
         alternates.append(existing)
     return repo.git.lfs(*args, env={"GIT_ALTERNATE_OBJECT_DIRECTORIES": os.pathsep.join(alternates)})
 
-def _absolute_alternates(repo: Repo) -> list[str]:
-    """Alternates of a repo as absolute paths, or empty if none are relative."""
-    objects_dir = (Path(repo.git_dir) / "objects").resolve()
-    alternates_file = objects_dir / "info" / "alternates"
-    if not alternates_file.is_file():
-        return []
+def _find_alternates(objects_dir: Path) -> list[Path]:
+    """All object directories one borrows from.
 
-    entries = [
-        line.strip() for line in alternates_file.read_text().splitlines()
-        if line.strip() and not line.startswith("#")
-    ]
-    if all(Path(entry).is_absolute() for entry in entries):
-        return []
-    return [str((objects_dir / entry).resolve()) for entry in entries]
+    Includes those borrowed from indirectly, which git-lfs doesn't look for itself. With
+    a clone cache a project borrows from repo's shared objects, which borrow from the cache.
+    """
+    found = []
+    to_check = [objects_dir]
+    while to_check:
+        current = to_check.pop()
+        alternates_file = current / "info" / "alternates"
+        if not alternates_file.is_file():
+            continue
+        for line in alternates_file.read_text().splitlines():
+            if not line.strip() or line.startswith("#"):
+                continue
+            alternate = (current / line.strip()).resolve()
+            if alternate != objects_dir and alternate not in found:
+                found.append(alternate)
+                to_check.append(alternate)
+    return found

@@ -83,7 +83,8 @@ class RepoTestClientCreator:
         path.mkdir(parents = True)
         return Repo.clone_from(remote.working_dir, path)
 
-    def create(self, branch: str, sc_init: bool = True, groups: str | None = None) -> Path:
+    def create(self, branch: str, sc_init: bool = True, groups: str | None = None,
+               cache: bool = False) -> Path:
         """
         Ran after all settings have been applied to create a new repo client
         and return a path to its top_dir.
@@ -92,25 +93,35 @@ class RepoTestClientCreator:
             branch (str): The branch the repo client will be checked out on.
             sc_init (bool): Initialise the repo client with sc. Defaults to True.
             groups (str): Groups to restrict the repo client to. Defaults to None.
+            cache (bool): Clone from a mirror, as sc clone does. Defaults to False.
         """
         self._setup_repositories()
 
+        reference = None
+        if cache:
+            reference = self.tmp_path / "cache"
+            reference.mkdir()
+            self._init_client(reference, branch, mirror=True)
+
         path = self.tmp_path / str(uuid.uuid4())
         path.mkdir(parents = True)
+        self._init_client(path, branch, groups=groups, reference=reference)
+
+        if sc_init:
+            subprocess.run(["sc", "init"], cwd=path, capture_output=True)
+        return path
+
+    def _init_client(self, path: Path, branch: str, **init_options):
         RepoLibrary.init(
             uri=Path(self.man_remote.working_dir).as_uri(),
             branch=branch,
             directory=path,
             manifest="manifest.xml",
-            groups=groups,
             no_repo_verify=True,
-            quiet=True
+            quiet=True,
+            **init_options
         )
         RepoLibrary.sync(directory=path)
-
-        if sc_init:
-            subprocess.run(["sc", "init"], cwd=path, capture_output=True)
-        return path
 
     def add_branches(self, branches: list[str]):
         self.branches.extend(branches)
