@@ -2,7 +2,7 @@
 
 ## Log in and find images
 
-`sc docker login` prompts for the registry as `<host>/<namespace>` (for example `ghcr.io/organisation`), its type (`github` or `artifactory`) and where the credentials are (`.netrc` or typed in). It is a person's sign-in: ask them to run it. Getting a token is in [login.md](../../../docs/docker/login.md). `sc docker logout URL` removes a registry.
+`sc docker login` prompts for the registry as `<host>/<namespace>` (for example `ghcr.io/organisation`), its type (`github` or `artifactory`) and where the credentials are (`.netrc` or typed in). It is a person's sign-in: ask them to run it. Getting a token is in [login.md](https://github.com/rdkcentral/sc/blob/develop/docs/docker/login.md). `sc docker logout URL` removes a registry.
 
 `sc docker list` lists the images in your registries and those already pulled, marked `(Local)`.
 

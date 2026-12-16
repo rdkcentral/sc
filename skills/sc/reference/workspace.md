@@ -12,7 +12,7 @@
 | `-f, --force` | overwrite the directory |
 | `-v, --verify` | RDK projects: run the post-sync hooks without prompting |
 
-Project lists are YAML files hosted online and added with `sc add-project-list`, which prompts for a name, the raw URL and, for a private file, a token. The format is in [custom_project_collections.md](../../../docs/clone/custom_project_collections.md).
+Project lists are YAML files hosted online and added with `sc add-project-list`, which prompts for a name, the raw URL and, for a private file, a token. The format is in [custom_project_collections.md](https://github.com/rdkcentral/sc/blob/develop/docs/clone/custom_project_collections.md).
 
 ## Keep it current
 
@@ -21,7 +21,7 @@ Project lists are YAML files hosted online and added with `sc add-project-list`,
 | `sc status` | working-tree status of every project |
 | `sc sync` | pull the current branch everywhere (`-f` force, `-n` no checkout) |
 | `sc go PATTERN` | print a project's path; `root` and `manifest` are special names; `-l` lists projects |
-| `sc reset` | `git reset --hard` to the remote manifest in every project: ask first |
+| `sc reset` | `repo` workspaces only: in every project, `git clean -fdx` (deletes untracked and ignored files, build output included) then `git reset --hard` to the revision in the local manifest, not a freshly fetched one. Uncommitted work is lost. In a single git repository it does nothing: use `git reset`. Ask first |
 | `sc clean` | `git clean -fdx` in every project: ask first |
 
 For `go PROJECT` to change directory, the shell needs `eval "$(sc go-init bash)"` (or `zsh`).

@@ -19,6 +19,8 @@ xts sc-core test docker                            # the suite for the area a ch
 xts sc-core test docker tests.docker.test_docker   # or just the modules that cover it
 ```
 
+xts runs a cached copy of `test.xts`, even for a local alias: after editing it, run `xts alias refresh sc-core` before running a suite, or the old commands run.
+
 The `branching` suite needs Google's `repo` tool on PATH and stops at once without it. A change runs the suites of the areas it touches, never every suite. A new test file goes into exactly one suite (`tests/test_skill.py` checks). `python run_tests.py` runs everything, at a release.
 
 ## Branches and issues

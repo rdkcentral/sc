@@ -1,6 +1,6 @@
 # sc: git flow branching
 
-sc runs git flow across the whole workspace. In a single git repository it acts on that repository. In a `repo` workspace it acts on every project in the manifest and on the manifest repository in `.repo/manifests`.
+sc runs git flow across the whole workspace. In a single git repository it acts on that repository. In a `repo` workspace it acts on every unlocked project in the manifest and on the manifest repository in `.repo/manifests`; see [Locked projects](#locked-projects).
 
 ## Set up
 
@@ -23,6 +23,19 @@ Each type has `checkout NAME`, `pull`, `push`, `list` and (except support) `dele
 - `push` pushes every project's branch, then, in a `repo` workspace, writes each project's new revision into the manifest and pushes the manifest.
 - `finish` runs `git flow finish` in every project, then in the manifest. A conflict stops it with the project named.
 - `delete -r` also deletes the remote branches.
+- **`push` publishes your local tags too**, in a single git repository as well as in every project of a workspace (`git push --tags`). Check `git tag` for tags you don't mean to publish before agreeing to a push.
+
+## Locked projects
+
+A project in the manifest can carry a lock:
+
+| Lock | `start` | `push` | `finish` |
+| --- | --- | --- | --- |
+| none | branches it | pushes its branch and tags | merges it |
+| `TAG_ONLY` | leaves it alone | pushes its tags only | tags it for a release or hotfix; no merge |
+| `READ_ONLY` | leaves it alone | leaves it alone | leaves it alone |
+
+So "every project" above means every unlocked project; a locked one stays on the revision the manifest pins.
 
 ## Day to day
 
