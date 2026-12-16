@@ -20,6 +20,7 @@ from git import Repo
 from repo_library import RepoLibrary
 from sc_manifest_parser import ScManifest
 
+from .. import submanifests
 from ..branch import Branch, BranchType
 from .command import Command
 from . import common
@@ -60,6 +61,9 @@ class Start(Command):
             project_repo.git.checkout(
                 '-b', common.resolve_project_branch_name(self.branch, project))
 
+        for sub in manifest.submanifests:
+            logger.info(f"Submanifest {sub.name} is read only, its projects are not branched.")
+
         manifest_repo = Repo(self.top_dir / ".repo" / "manifests")
         manifest_repo.git.checkout('-b', self.branch.name)
         manifest_repo.git.commit("--allow-empty", m=f"Starting {self.branch.name}")
@@ -82,6 +86,7 @@ class Start(Command):
             sys.exit(1)
 
         manifest_repo.git.checkout(f"refs/tags/{self.base}")
+        submanifests.update_submanifests(self.top_dir)
         RepoLibrary.sync(
             self.top_dir,
             detach=True,
