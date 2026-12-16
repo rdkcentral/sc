@@ -5,7 +5,7 @@ test:
   description: sc's unit tests
   setup:
     description: "Create the virtualenv (UV_PROJECT_ENVIRONMENT, else .venv) and install sc into it, editable"
-    command: V="${UV_PROJECT_ENVIRONMENT:-.venv}"; uv venv -q --allow-existing "$V" && VIRTUAL_ENV="$V" uv pip install -q -e .
+    command: V="${UV_PROJECT_ENVIRONMENT:-.venv}"; uv venv -q --allow-existing "$V" && uv pip install -q --python "$V/bin/python" -e .
   branching:
     description: "L1-L3: Git flow branching, branch, group, init"
     level: L1-L3
