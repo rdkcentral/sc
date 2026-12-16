@@ -35,16 +35,8 @@ FILES = [SKILL / "SKILL.md", *sorted((SKILL / "reference").glob("*.md"))]
 
 
 def _full_cli():
-    """The cli group with every command, as entry_point() assembles it."""
-    for module, section, order in (
-        (sc_cli.branching_cli, "Branching", 0),
-        (sc_cli.project_cli, "Project", 1),
-        (sc_cli.clone_cli, "Clone", 2),
-        (sc_cli.docker_cli, "Docker", 3),
-        (sc_cli.review_cli, "Review", 4),
-        (sc_cli.go_cli, "Navigation", 5),
-    ):
-        sc_cli.add_commands_under_cli(module.cli, section, order)
+    """The cli group with every command, registered as entry_point() does."""
+    sc_cli.register_commands()
     return sc_cli.cli
 
 
@@ -65,6 +57,20 @@ def _prose(path):
                   flags=re.MULTILINE | re.DOTALL)
 
 
+def _sc_commands(text):
+    """Every sc command the text names: inline (`sc x`) and on the
+    command lines of fenced examples."""
+    inline = re.findall(r"`(sc [^`]+)`", text)
+    fenced = [line.strip() for block in re.findall(r"^```.*?$(.*?)^```", text, re.M | re.S)
+              for line in block.splitlines() if re.match(r"\s*sc\s", line)]
+    return inline + fenced
+
+
+# Links to this repo's own docs are written as hosted URLs, since the skill
+# is installed on its own; they are checked against this checkout.
+HOSTED = "https://github.com/rdkcentral/sc/blob/develop/"
+
+
 def _slug(heading):
     return re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
 
@@ -80,7 +86,7 @@ class TestSkill(unittest.TestCase):
         known = _command_paths(_full_cli())
         missing = []
         for path in FILES:
-            for code in re.findall(r"`(sc [^`]+)`", path.read_text()):
+            for code in _sc_commands(path.read_text()):
                 words = []
                 for word in code.split():
                     if not re.fullmatch(r"[a-z][a-z_-]*", word):
@@ -97,10 +103,17 @@ class TestSkill(unittest.TestCase):
         broken = []
         for path in FILES:
             for target in re.findall(r"\]\(([^)\s]+)\)", _prose(path)):
-                if re.match(r"[a-z]+:", target):
-                    continue
                 file_part, _, anchor = target.partition("#")
-                dest = (path.parent / file_part).resolve() if file_part else path
+                if file_part.startswith(HOSTED):
+                    dest = ROOT / file_part[len(HOSTED):]
+                elif re.match(r"[a-z]+:", target):
+                    continue
+                elif file_part.startswith("../"):
+                    # leaves the skill folder: broken once installed by URL
+                    broken.append(f"{path.name}: {target} (outside the skill)")
+                    continue
+                else:
+                    dest = (path.parent / file_part).resolve() if file_part else path
                 if not dest.exists():
                     broken.append(f"{path.name}: {target}")
                 elif anchor and anchor not in {

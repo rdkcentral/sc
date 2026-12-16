@@ -35,15 +35,18 @@ def entry_point():
     sc_logging.enable_library_logging("repo_library")
     sc_logging.enable_library_logging("git_flow_library")
 
-    # Add commands
+    register_commands()
+    cli()
+
+def register_commands():
+    """Add every command group under cli. entry_point() runs this before
+    the CLI; tests call it to inspect the command tree users get."""
     add_commands_under_cli(branching_cli.cli, "Branching", 0)
     add_commands_under_cli(project_cli.cli, "Project", 1)
     add_commands_under_cli(clone_cli.cli, "Clone", 2)
     add_commands_under_cli(docker_cli.cli, "Docker", 3)
     add_commands_under_cli(review_cli.cli, "Review", 4)
     add_commands_under_cli(go_cli.cli, "Navigation", 5)
-
-    cli()
 
 @click.group(cls=GroupedHelp)
 def cli():
