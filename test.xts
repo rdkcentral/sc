@@ -1,0 +1,47 @@
+# One suite per area of concern. Run the suites whose area (and covers) a
+# change touches; pass test modules (tests.docker.test_docker) to narrow.
+# Every test file is in exactly one suite (tests/test_skill.py checks).
+test:
+  description: sc's unit tests
+  setup:
+    description: "Create the virtualenv (UV_PROJECT_ENVIRONMENT, else .venv) and install sc into it, editable"
+    command: V="${UV_PROJECT_ENVIRONMENT:-.venv}"; uv venv -q --allow-existing "$V" && uv pip install -q --python "$V/bin/python" -e .
+  branching:
+    description: "L1-L3: Git flow branching, branch, group, init"
+    level: L1-L3
+    covers: src/sc/branching/* src/sc/branching_cli.py src/sc/project_cli.py
+    command: command -v repo >/dev/null || { echo "branching needs Google's repo tool on PATH (README, Requirements)" >&2; exit 1; }; M="$@"; "${UV_PROJECT_ENVIRONMENT:-.venv}/bin/python" -m unittest ${M:-tests.branching.test_branch_rename tests.branching.test_branch_rm_merged tests.branching.test_checkout tests.branching.test_delete tests.branching.test_finish tests.branching.test_group tests.branching.test_init tests.branching.test_pull tests.branching.test_push tests.branching.test_start}
+    params: {passthrough: true}
+  clone:
+    description: "L1-L3: Clone and project lists"
+    level: L1-L3
+    covers: src/sc/clone/* src/sc/clone_cli.py
+    command: M="$@"; "${UV_PROJECT_ENVIRONMENT:-.venv}/bin/python" -m unittest ${M:-tests.clone.test_clone_config}
+    params: {passthrough: true}
+  docker:
+    description: "L1-L3: Docker login, list and run"
+    level: L1-L3
+    covers: src/sc/docker/* src/sc/docker_cli.py
+    command: M="$@"; "${UV_PROJECT_ENVIRONMENT:-.venv}/bin/python" -m unittest ${M:-tests.docker.test_docker tests.docker.test_docker_config}
+    params: {passthrough: true}
+  review:
+    description: "L1-L3: Review and ticketing"
+    level: L1-L3
+    covers: src/sc/review/* src/sc/review_cli.py src/sc/services/*
+    command: M="$@"; "${UV_PROJECT_ENVIRONMENT:-.venv}/bin/python" -m unittest ${M:-tests.review.test_git_host_service tests.review.test_manifest_repo_source tests.review.test_repo_info tests.review.test_review_config tests.review.test_ticket_updater tests.tickets.test_ticket_config tests.tickets.test_ticket_service}
+    params: {passthrough: true}
+  core:
+    description: "L1-L3: Configuration, navigation (go) and the CLI"
+    level: L1-L3
+    covers: src/sc/*.py
+    command: M="$@"; "${UV_PROJECT_ENVIRONMENT:-.venv}/bin/python" -m unittest ${M:-tests.test_config_manager tests.test_go_cli}
+    params: {passthrough: true}
+  skill:
+    description: "L1-L3: The agent skill and test.xts"
+    level: L1-L3
+    covers: skills/sc/*.md skills/sc/reference/*.md test.xts AGENTS.md
+    command: M="$@"; "${UV_PROJECT_ENVIRONMENT:-.venv}/bin/python" -m unittest ${M:-tests.test_skill}
+    params: {passthrough: true}
+  list:
+    description: "List every suite with its level and covers"
+    command: grep -E '^  [a-z]+:|level:|covers:' test.xts
